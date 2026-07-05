@@ -27,21 +27,14 @@ class MessengerAgent:
             self._build_single_company_analysis("company_risk_analysis.md")
         elif self.state["intent"] == "company_overview":
             self._build_single_company_analysis("company_overview_analysis.md")
+        elif self.state["intent"] == "company_comparison":
+            self._build_company_comparison()
         elif self.state["intent"] == "follow_up":
             self._give_followup()
         elif self.state["intent"] == "chat":
             self._generate_chat_response()  # <-- ADD THIS
 
-        # Set status to done for company analysis intents
-        if self.state["intent"] in {"company_risk_analysis", "company_overview", "company_comparison"}:
-            self.state["last_report"] = self.state.get("answer")
-            self.state["last_metrics"] = self.state.get("company_metrics")
-            self.state["status"] = "done"
-        
-        # Chat and follow_up stay at ready_for_response
-        elif self.state["intent"] in {"chat", "follow_up"}:
-            self.state["status"] = "ready_for_response"
-        
+        self.state["status"] = "done"
         return self.state
 
 
@@ -59,15 +52,50 @@ class MessengerAgent:
         financial_statements = self._remove_none_metrics(self.state['company_data'])
         report_metrics = self._remove_none_metrics(self.state["company_metrics"])
 
+        print(self.state['company_risk_scores'])
+
+        ticker = self.state['tickers'][0]
+
         prompt = load_prompt(prompt_file_name)
         prompt = render_prompt(prompt,
+            query=self.state.get("user_query"),
             company_name=self.state['company_names'][0],
-            company_ticker=self.state['tickers'][0],
+            company_ticker=ticker,
             ticker=self.state['tickers'][0],
             financial_statements=financial_statements,
             report_metrics=report_metrics,
+            company_risk_scores=str(self.state['company_risk_scores'][ticker]),
             start_date=self.state['start_date'],
             end_date=self.state['end_date'])
+
+        response = self.llm.invoke(prompt)
+        update_token_usage(self.state, response, agent_name="messenger")
+        self.state["answer"] = str(response.content)
+
+    def _build_company_comparison(self) -> None:
+        """Generate company comparison response based on the current state."""
+
+        company_data = self._remove_none_metrics(self.state["company_data"])
+        company_metrics = self._remove_none_metrics(self.state["company_metrics"])
+
+        company_1_ticker = self.state["tickers"][0]
+        company_2_ticker = self.state["tickers"][1]
+
+        prompt = load_prompt("company_comparison.md")
+        prompt = render_prompt(
+            prompt,
+            company_1_name=self.state["company_names"][0],
+            company_1_ticker=company_1_ticker,
+            company_1_financial_statements=company_data[company_1_ticker],
+            company_1_metrics=company_metrics[company_1_ticker],
+            company_2_name=self.state["company_names"][1],
+            company_2_ticker=company_2_ticker,
+            company_2_financial_statements=company_data[company_2_ticker],
+            company_2_metrics=company_metrics[company_2_ticker],
+            start_date=self.state["start_date"],
+            end_date=self.state["end_date"],
+            requested_section=self.state.get("user_query"),
+        )
 
         response = self.llm.invoke(prompt)
         update_token_usage(self.state, response, agent_name="messenger")

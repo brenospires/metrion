@@ -29,15 +29,6 @@ def render_prompt(template: str, **kwargs: Any) -> str:
     return template.format(**kwargs)
 
 
-def load_and_render_prompt(
-    prompt_name: str,
-    prompts_dir: Path | None = None,
-    **kwargs: Any,
-) -> str:
-    template = load_prompt(prompt_name, prompts_dir=prompts_dir)
-    return render_prompt(template, **kwargs)
-
-
 def _get_missing_template_keys(template: str, values: dict[str, Any]) -> set[str]:
     formatter = Formatter()
     required_keys = {

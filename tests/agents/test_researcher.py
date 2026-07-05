@@ -1,20 +1,18 @@
-import sys
 import unittest
 from datetime import date
-from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
-sys.path.append(str(Path(__file__).resolve().parents[2]))
-
-from agents.researcher import run_company_risk_analysis, run_research_plan
+from agents.researcher import ResearcherAgent
 from data_models.time_series_frequency import TimeSeriesFrequency
 
 
-class FakeStatementTool:
-    def __init__(self, statements: pd.DataFrame):
-        self.statements = statements
-        self.calls: list[dict[str, object]] = []
+class FakeSECProvider:
+    calls: list[dict[str, object]] = []
+
+    def __init__(self, provider: object) -> None:
+        self.provider = provider
 
     def fetch_financial_statements(
         self,
@@ -33,151 +31,65 @@ class FakeStatementTool:
                 "end_date": end_date,
             }
         )
-
-        return self.statements
-
-
-class FakeAdjustmentTool:
-    def __init__(self, adjusted: pd.DataFrame):
-        self.adjusted = adjusted
-        self.input_frame: pd.DataFrame | None = None
-
-    def adjust_financial_statements_by_trend(
-        self,
-        df: pd.DataFrame,
-    ) -> pd.DataFrame:
-        self.input_frame = df
-
-        return self.adjusted
-
-
-class FakeMetricsTool:
-    def __init__(self, metrics: dict[str, float | None]):
-        self.metrics = metrics
-        self.input_frame: pd.DataFrame | None = None
-
-    def calculate_metrics(
-        self,
-        df: pd.DataFrame,
-    ) -> dict[str, float | None]:
-        self.input_frame = df
-
-        return self.metrics
-
-
-class FailingStatementTool:
-    def fetch_financial_statements(self, **kwargs):
-        raise RuntimeError("SEC unavailable")
-
-
-class TestResearcher(unittest.TestCase):
-    def test_company_risk_analysis_updates_company_data_and_metrics(self) -> None:
         index = pd.MultiIndex.from_tuples(
             [
-                (1, "AAPL", "USA", "USD", "annual", pd.Timestamp("2023-12-31")),
-                (1, "AAPL", "USA", "USD", "annual", pd.Timestamp("2024-12-31")),
+                (ticker, pd.Timestamp("2023-12-31")),
+                (ticker, pd.Timestamp("2024-12-31")),
             ],
-            names=[
-                "provider_id",
-                "ticker",
-                "market",
-                "unit",
-                "frequency",
-                "end_date",
-            ],
+            names=["ticker", "end_date"],
         )
-        statements = pd.DataFrame(
+        return pd.DataFrame(
             {
                 "assets": [90.0, 100.0],
-                "revenue": [180.0, 200.0],
+                "current_assets": [45.0, 55.0],
+                "current_liabilities": [30.0, 25.0],
             },
             index=index,
         )
-        adjusted = pd.DataFrame(
-            {
-                "end_date": [pd.Timestamp("2024-12-31")],
-                "assets": [105.0],
-                "revenue": [210.0],
-            }
-        )
-        metrics = {"current_ratio": 1.5}
+
+
+class FakeTrends:
+    def adjust_financial_statements_by_trend(self, data: pd.DataFrame) -> pd.DataFrame:
+        return data.iloc[[-1]].copy()
+
+
+class FakeMetrics:
+    def calculate_metrics(self, data: pd.DataFrame) -> dict[str, float]:
+        current_assets = data["current_assets"].iloc[0]
+        current_liabilities = data["current_liabilities"].iloc[0]
+
+        return {"current_ratio": current_assets / current_liabilities}
+
+
+class TestResearcherAgent(unittest.TestCase):
+    def setUp(self) -> None:
+        FakeSECProvider.calls = []
+
+    def test_retrieves_data_and_metrics_for_each_comparison_ticker(self) -> None:
         state = {
             "status": "ready_for_pipeline",
-            "intent": "company_risk_analysis",
-            "tickers": ["AAPL"],
-            "company_names": ["Apple Inc."],
+            "intent": "company_comparison",
+            "tickers": ["AAPL", "MSFT"],
+            "company_names": ["Apple Inc.", "Microsoft Corp."],
             "start_date": "2023-01-01",
             "end_date": "2024-12-31",
-            "company_data": {},
-            "company_metrics": {},
-            "errors": [],
         }
 
-        statement_tool = FakeStatementTool(statements)
-        adjustment_tool = FakeAdjustmentTool(adjusted)
-        metrics_tool = FakeMetricsTool(metrics)
+        with (
+            patch("agents.researcher.SECProvider", FakeSECProvider),
+            patch("agents.researcher.FinancialStatementTrends", FakeTrends),
+            patch("agents.researcher.CompanyMetrics", FakeMetrics),
+        ):
+            updated = ResearcherAgent(state).retrieve_data()
 
-        updated = run_company_risk_analysis(
-            state,
-            statement_tool=statement_tool,
-            adjustment_tool=adjustment_tool,
-            metrics_tool=metrics_tool,
-        )
-
+        self.assertEqual(set(updated["company_data"]), {"AAPL", "MSFT"})
+        self.assertEqual(set(updated["company_metrics"]), {"AAPL", "MSFT"})
+        self.assertEqual(updated["company_metrics"]["AAPL"]["current_ratio"], 2.2)
+        self.assertEqual(updated["company_metrics"]["MSFT"]["current_ratio"], 2.2)
         self.assertEqual(
-            statement_tool.calls,
-            [
-                {
-                    "ticker": "AAPL",
-                    "market": "USA",
-                    "frequency": TimeSeriesFrequency.ANNUAL,
-                    "start_date": date(2023, 1, 1),
-                    "end_date": date(2024, 12, 31),
-                }
-            ],
+            [call["ticker"] for call in FakeSECProvider.calls],
+            ["AAPL", "MSFT"],
         )
-        self.assertIsNotNone(adjustment_tool.input_frame)
-        self.assertIn("end_date", adjustment_tool.input_frame.columns)
-        self.assertIs(metrics_tool.input_frame, adjusted)
-        expected_company_data = statements.reset_index().iloc[[-1]].to_dict()
-
-        self.assertEqual(updated["company_data"]["AAPL"], expected_company_data)
-        self.assertEqual(updated["company_metrics"]["AAPL"], metrics)
-        self.assertEqual(updated["errors"], [])
-
-    def test_company_risk_analysis_records_errors_without_fake_outputs(self) -> None:
-        state = {
-            "status": "ready_for_pipeline",
-            "intent": "company_risk_analysis",
-            "tickers": ["AAPL"],
-            "company_names": ["Apple Inc."],
-            "start_date": "2023-01-01",
-            "end_date": "2024-12-31",
-            "company_data": {},
-            "company_metrics": {},
-            "errors": [],
-        }
-
-        updated = run_company_risk_analysis(
-            state,
-            statement_tool=FailingStatementTool(),
-        )
-
-        self.assertEqual(updated["company_data"], {})
-        self.assertEqual(updated["company_metrics"], {})
-        self.assertIn("SEC unavailable", updated["errors"][0])
-
-    def test_run_research_plan_ignores_unimplemented_intents(self) -> None:
-        state = {
-            "status": "ready_for_pipeline",
-            "intent": "company_overview",
-            "tickers": ["AAPL"],
-            "company_data": {},
-            "company_metrics": {},
-            "errors": [],
-        }
-
-        self.assertIs(run_research_plan(state), state)
 
 
 if __name__ == "__main__":

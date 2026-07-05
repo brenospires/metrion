@@ -1,10 +1,25 @@
 """Shared numeric operations with explicit missing-data behavior."""
 
+import math
+
 import pandas as pd
+
+
+def is_finite_number(value: object) -> bool:
+    """Return True for real scalar numbers that are safe for calculations."""
+
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and math.isfinite(value)
+    )
 
 
 def to_float_or_none(value: object) -> float | None:
     """Return a float for interpretable scalar numeric values."""
+
+    if isinstance(value, bool):
+        return None
 
     try:
         if pd.isna(value):
@@ -13,9 +28,11 @@ def to_float_or_none(value: object) -> float | None:
         return None
 
     try:
-        return float(value)
+        numeric_value = float(value)
     except (TypeError, ValueError):
         return None
+
+    return numeric_value if math.isfinite(numeric_value) else None
 
 
 def subtract_or_none(
@@ -58,17 +75,24 @@ def divide_or_none(
     return numerator_value / denominator_value
 
 
-def safe_divide(
-    numerator: pd.Series,
-    denominator: pd.Series,
-) -> pd.Series:
-    """Divide aligned series and mask missing or zero-denominator rows."""
+def weighted_average_or_none(
+    values: dict[str, float],
+    weights: dict[str, float],
+) -> float | None:
+    """Calculate a weighted average for values with matching weights."""
 
-    valid_rows = (
-        numerator.notna()
-        & denominator.notna()
-        & denominator.ne(0)
-    )
-    result = numerator.div(denominator)
+    weighted_sum = 0.0
+    total_weight = 0.0
 
-    return result.where(valid_rows, pd.NA).astype("Float64")
+    for name, value in values.items():
+        weight = weights.get(name)
+        if weight is None:
+            continue
+
+        weighted_sum += value * weight
+        total_weight += weight
+
+    if total_weight == 0:
+        return None
+
+    return weighted_sum / total_weight

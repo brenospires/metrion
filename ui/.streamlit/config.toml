@@ -7,3 +7,10 @@ secondaryBackgroundColor = "#F4F7FA"
 textColor = "#071D49"
 
 font = "sans serif"
+
+[client]
+showSidebarNavigation = false
+
+[server]
+address = "localhost"
+port = 8501

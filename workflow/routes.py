@@ -4,161 +4,144 @@ from agents.planner import PlannerAgent
 from agents.researcher import ResearcherAgent
 from workflow.state import AgentState
 
+
+COMPANY_INTENTS = {
+    "company_risk_analysis",
+    "company_overview",
+    "company_comparison",
+}
+
+def _track_agent(state: AgentState, agent_name: str) -> None:
+    agents_passed = state.get("agents_passed", [])
+    if agent_name not in agents_passed:
+        agents_passed.append(agent_name)
+    state["agents_passed"] = agents_passed
+
+
+def _track_intent(state: AgentState) -> None:
+    intent = state.get("intent")
+    intents_passed = state.get("intents_passed", [])
+
+    if intent and intent not in intents_passed:
+        intents_passed.append(intent)
+
+    state["intents_passed"] = intents_passed
+
+def _save_completed_company_analysis(state: AgentState) -> None:
+    company_names = state.get("company_names") or []
+    company_metrics = state.get("company_metrics") or {}
+    company_risk_scores = state.get("company_risk_scores") or {}
+    answer = state.get("answer")
+
+    state["last_report"] = answer or ""
+    state["last_metrics"] = company_metrics or {}
+    state["last_score"] = company_risk_scores or {}
+    state["current_company"] = company_names or {}
+
+def _clean_company_fields(state: AgentState) -> None:
+    state["tickers"] = []
+    state["company_names"] = []
+    state["economic_sector"] = []
+    state["start_date"] = None
+    state["end_date"] = None
+    state["missing_inputs"] = []
+    state["follow_up_questions"] = []
+    state["company_metrics"] = {}
+    state["company_risk_scores"] = {}
+    
+def _clean_analysis_fields(state: AgentState) -> AgentState:
+    
+    new_state = AgentState()
+    new_state["user_query"] = state.get("user_query")
+    new_state["status"] = "done"
+    new_state["intent"] = state.get("intent")
+    new_state["answer"] = state.get("answer")
+    
+    return new_state
+    
 def get_route(state: AgentState, user_query: str) -> AgentState:
-    company_intents = {
-        "company_risk_analysis",
-        "company_overview",
-        "company_comparison",
-    }
+    """
+    Advance the workflow by one step.
 
-    try:        
-        state["user_query"] = user_query
-        state["agents_passed"] = []
-        state["intents_passed"] = []
-        state["llm_usage_by_agent"] = {}
-        state["planner_prompt_tokens"] = 0
-        state["planner_output_tokens"] = 0
-        state["planner_total_tokens"] = 0
-        state["messenger_prompt_tokens"] = 0
-        state["messenger_output_tokens"] = 0
-        state["messenger_total_tokens"] = 0
+    Expected UI behavior:
+    - First call with a new user query runs planner.
+    - If status becomes ready_for_pipeline, call again to run researcher.
+    - If status becomes ready_for_response, call again to run messenger.
+    - If status becomes collecting_inputs, unsupported, or done, stop.
+    """
 
-        # DEBUG: Log incoming state
-        print(f"\n[ROUTES DEBUG] get_route called with query: {user_query[:80]}...")
-        print(f"  Incoming state status: {state.get('status')}")
-        print(f"  Incoming state intent: {state.get('intent')}")
-        print(f"  Incoming state has answer: {bool(state.get('answer'))}")
-        if state.get('answer'):
-            print(f"  Incoming answer preview: {str(state.get('answer'))[:100]}...")
-
-        # Always plan first for a new user query
-        # Create a clean context for planner - don't pass old analysis data
-        state_context = {
-            "user_query": state.get("user_query", user_query),
-            "tickers": state.get("tickers", []),
-            "company_names": state.get("company_names", []),
-            "start_date": state.get("start_date"),
-            "end_date": state.get("end_date"),
-            "last_report": state.get("last_report"),  # Keep for follow-up context only
-            "last_metrics": state.get("last_metrics"),
-            "agents_passed": state.get("agents_passed", []),
-            "intents_passed": state.get("intents_passed", []),
-            "llm_usage_by_agent": state.get("llm_usage_by_agent", {}),
-            "prompt_tokens": state.get("prompt_tokens", 0),
-            "output_tokens": state.get("output_tokens", 0),
-            "total_tokens": state.get("total_tokens", 0),
-            "context_window_tokens": state.get("context_window_tokens", 0),
-            "context_memory_pct": state.get("context_memory_pct", 0.0),
-            "planner_prompt_tokens": state.get("planner_prompt_tokens", 0),
-            "planner_output_tokens": state.get("planner_output_tokens", 0),
-            "planner_total_tokens": state.get("planner_total_tokens", 0),
-            "planner_token_limit": state.get("planner_token_limit", 0),
-            "messenger_prompt_tokens": state.get("messenger_prompt_tokens", 0),
-            "messenger_output_tokens": state.get("messenger_output_tokens", 0),
-            "messenger_total_tokens": state.get("messenger_total_tokens", 0),
-            "messenger_token_limit": state.get("messenger_token_limit", 0),
-        }
-
-        # Always plan first for a new user query
-        # Planner agent is the intent extractor and workflow controller, 
-        # therefore it should always run first to determine the next steps in the workflow.
-        new_state = PlannerAgent().get_status(
-            state["user_query"],
-            current_state=state_context,
-        )
+    try:
+        incoming_query = (user_query or "Tell me what the app can do.").strip()
+        incoming_intent = state.get("intent")
+        active_query = (state.get("user_query") or "").strip()
+        status = state.get("status")
         
-        # Track that planner ran
-        agents_passed = new_state.get("agents_passed", [])
-        if "planner" not in agents_passed:
-            agents_passed.append("planner")
+        print(f"\n[ROUTES DEBUG] get_route called with query: {incoming_query[:80]}...")
+        print(f"  Incoming status: {status}")
+        print(f"  Incoming intent: {incoming_intent}")
+        print(f"  Incoming has answer: {bool(state.get('answer'))}")
 
-        new_state["agents_passed"] = agents_passed
+        if status == "collecting_inputs":
+            print("\nPlanner: collecting_inputs, new query detected.\n")
+
+            new_state = PlannerAgent().get_state(current_state=state, query=incoming_query)
+            new_intent = new_state.get("intent", "unsupported")
+            _track_agent(new_state, "planner")
+            
+            if new_intent != incoming_intent and new_intent in ["chat", "unsupported"]:
+                print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+                new_state["status"] = "done"
+                _clean_company_fields(new_state)
+                _clean_analysis_fields(new_state)
+                _track_intent(new_state.get("intent"))
+
+            print("\n\nPlanner:\n", new_state)
+            
+        elif status == "ready_for_pipeline":
+            print("\n\nResercher: collecting external data and computing metrics.\n")
+            
+            new_state = ResearcherAgent(state=state).retrieve_data()
+            _track_agent(new_state, "resercher")
+            _track_intent(new_state)
+            print("\n\nResercher:\n", new_state)
+            
+        elif status == "ready_for_response":
+            print("\nMessenger: generating final response.\n")
+
+            new_state = MessengerAgent(state).generate_response()
+            _track_agent(new_state, "messenger")
+            _track_intent(new_state)
+            
+            if new_state.get("intent") in COMPANY_INTENTS:
+                _save_completed_company_analysis(new_state)
+                _clean_analysis_fields(new_state)
+                _clean_company_fields(new_state)
+                
+                # After a completed company workflow, future clarifications are chat.
+                new_state["intent"] = "chat"
+ 
+            print("\n\nMessenger:\n", new_state)
+            
+        elif status == "unsupported" and incoming_query == active_query:
+            print("\nUnsupported: user query is unsupported, returning to chat.\n")
+
+            _clean_company_fields(state=state)
+            _clean_analysis_fields(state=state)
+            state["status"] = "done"
+            new_state = state
         
-        # Track the intent
-        intents_passed = new_state.get("intents_passed", [])
-        if new_state.get("intent") and new_state["intent"] not in intents_passed:
-            intents_passed.append(new_state["intent"])
-        new_state["intents_passed"] = intents_passed
-
-        # Chat should be ready_for_response (not directly returned)
-        if new_state["intent"] == "chat":
-            new_state["status"] = "ready_for_response"
-            new_state["start_date"] = None
-            new_state["end_date"] = None
-            new_state["tickers"] = []
-            new_state["company_names"] = []
-            new_state["missing_inputs"] = []
-            new_state["follow_up_questions"] = []
-
-        # Follow-ups should be answered from the previous generated report.
-        if new_state["intent"] == "follow_up":
-            new_state["status"] = "ready_for_response"
-            new_state["answer"] = ""
-            new_state["last_report"] = state.get("last_report")
-            new_state["start_date"] = None
-            new_state["end_date"] = None
-            new_state["tickers"] = []
-            new_state["company_names"] = []
-            new_state["missing_inputs"] = []
-            new_state["follow_up_questions"] = []
-
-        # Unsupported should return directly
-        if new_state["status"] == "unsupported" or new_state["intent"] == "unsupported":
-            new_state["start_date"] = None
-            new_state["end_date"] = None
-            new_state["tickers"] = []
-            new_state["company_names"] = []
-            new_state["missing_inputs"] = []
-            new_state["follow_up_questions"] = []
-            return new_state
-
-        # Missing inputs: ask follow-up question
-        if new_state["status"] == "collecting_inputs":
-            return new_state
-
-        # Company workflows: run pipeline, then generate response in same turn
-        if new_state["status"] == "ready_for_pipeline" and new_state["intent"] in company_intents:
-            new_state = ResearcherAgent(new_state).retrieve_data()
-            new_state["missing_inputs"] = []
-            new_state["follow_up_questions"] = []
-            
-            # Track that researcher ran
-            agents_passed = new_state.get("agents_passed", [])
-            if "researcher" not in agents_passed:
-                agents_passed.append("researcher")
-            new_state["agents_passed"] = agents_passed
-
-        # ALL ready_for_response requests go through messenger (includes chat, follow_up, company analysis)
-        if new_state["status"] == "ready_for_response":
-            new_state = MessengerAgent(new_state).generate_response()
-            
-            # Track that messenger ran
-            agents_passed = new_state.get("agents_passed", [])
-            if "messenger" not in agents_passed:
-                agents_passed.append("messenger")
-            new_state["agents_passed"] = agents_passed
-
-        if new_state["status"] == "done" and new_state["intent"] in company_intents:
-            new_state["status"] = "ready_for_response"
-            new_state["start_date"] = None
-            new_state["end_date"] = None
-            new_state["tickers"] = []
-            new_state["company_names"] = []
-            new_state["missing_inputs"] = []
-            new_state["follow_up_questions"] = []
-            new_state["intent"] = "follow_up"
-            new_state["last_report"] = new_state["answer"]
-            new_state["last_metrics"] = new_state["company_metrics"]
-            new_state["current_company"] = new_state["company_names"][0] if new_state["company_names"] else None
-
-            
-
+        else:
+            new_state = AgentState()
+            new_state["intent"] = "chat"
+            new_state["state"] = "done"
+            new_state["answer"] = "I'm sorry, but I couldn't process your request. Please try again or rephrase your query."
+        
         return new_state
 
     except Exception as exc:
         error_stack = traceback.format_exc()
         print(error_stack)
-  
+
         return AgentState(
             status="unsupported",
             intent="chat",
@@ -167,5 +150,5 @@ def get_route(state: AgentState, user_query: str) -> AgentState:
                 "Please try again in a few moments. If the problem persists, consider rephrasing your request."
             ),
             errors=[str(exc)],
+
         )
-    

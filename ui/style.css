@@ -5,3 +5,13 @@
 [data-testid="stChatMessageAvatarAssistant"] {
     background-color: #071D49;
 }
+
+div[data-testid="stChatMessage"] {
+    align-items: center;
+}
+
+div[data-testid="stChatMessageAvatar"] {
+    align-self: center;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}

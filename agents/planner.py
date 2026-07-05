@@ -2,6 +2,7 @@ import json
 import random
 from datetime import datetime
 
+from data_models.missing_data_questions import MISSING_DATA_QUESTIONS
 from utils.prompts import load_prompt, render_prompt
 from utils.json import parse_planner_json
 from utils.tokens import update_token_usage
@@ -11,78 +12,15 @@ from llm.llm import get_llm
 class PlannerAgent:
     """Agent responsible for extracting structured conversation state from user input."""
 
-    FOLLOW_UP_QUESTIONS = {
-        "company": [
-            "Which company would you like me to analyze?",
-            "What company should I use for this request?",
-            "Which company are you interested in?",
-            "Please tell me the company name or ticker you want to use.",
-            "What company should this analysis focus on?",
-            "Which company should I look up?",
-            "Can you provide the company name or ticker?",
-            "What company would you like to review?",
-            "Which business should I analyze for you?",
-            "Please specify the company for this request.",
-        ],
-        "both_companies": [
-            "Which two companies would you like me to compare?",
-            "Please provide the two companies or tickers to compare.",
-            "What are the two companies for this comparison?",
-            "Which pair of companies should I compare?",
-            "Can you send both company names or tickers?",
-            "Please tell me the two businesses you want compared.",
-            "Which two tickers should I use for the comparison?",
-            "What company pair should this comparison focus on?",
-            "Please specify both companies for the comparison.",
-            "Which two companies should I evaluate side by side?",
-        ],
-        "second_company": [
-            "Which second company should I compare against the first one?",
-            "What company should I use as the comparison peer?",
-            "Please provide the second company or ticker for the comparison.",
-            "Who should I compare it with?",
-            "Which company should be on the other side of the comparison?",
-            "What second ticker should I use?",
-            "Can you send the second company for this comparison?",
-            "Which peer company would you like to compare?",
-            "What should the first company be compared against?",
-            "Please specify the second company for the side-by-side analysis.",
-        ],
-        "ticker": [
-            "What ticker should I use for this company?",
-            "Please provide the ticker symbol for the company.",
-            "Can you send the company's market ticker?",
-            "Which ticker identifies this company?",
-            "What stock symbol should I use?",
-            "Please tell me the public ticker for this company.",
-            "Can you provide the listed ticker symbol?",
-            "Which ticker should I use for data retrieval?",
-            "What is the company's trading symbol?",
-            "Please specify the ticker so I can retrieve the financial data.",
-        ],
-        "company_name": [
-            "What company name should I associate with this ticker?",
-            "Please provide the company name for the ticker.",
-            "Which company does this ticker refer to?",
-            "Can you send the company name as well?",
-            "What is the business name for this ticker?",
-            "Please tell me the company name to use.",
-            "Which company should I label this ticker as?",
-            "Can you confirm the company name?",
-            "What company is represented by this ticker?",
-            "Please specify the company name for context.",
-        ],
-    }
-
     def __init__(self, llm=None):
         self.llm = llm or get_llm()
 
-    def get_status(
+    def get_state(
         self,
         query: str,
         current_state: AgentState | None = None,
     ) -> AgentState:
-        """Returns the current status extracted by the LLM."""
+        """Returns the current state extracted by the LLM."""
         
         current_date = datetime.now().strftime("%Y-%m-%d")
         state_context = current_state or {
@@ -91,6 +29,7 @@ class PlannerAgent:
             "intent": None, 
             "tickers": [], 
             "company_names": [], 
+            "economic_sector": [],
             "start_date": None, 
             "end_date": None, 
             "missing_inputs": [], 
@@ -141,16 +80,18 @@ class PlannerAgent:
         if "company_names" in state:
             state["company_names"] = self._normalize_list(state["company_names"], str_mode="cammel_case")
 
+        if "economic_sector" in state:
+            state["economic_sector"] = self._normalize_list(state["economic_sector"], str_mode="upper_case")
+
         if "intent" not in state:
             state["intent"] = "chat"
+
+        if "status" not in state:
+            state["status"] = "collecting_inputs"
 
         self._apply_default_dates(state)
         self._get_status_from_context(state)
         
-        if state["status"] == "collecting_inputs":
-            self._required_missing_inputs(state)
-            self._build_follow_up_questions(state)
-
         return state
     
     @staticmethod   
@@ -239,7 +180,7 @@ class PlannerAgent:
             "company_comparison",
             "company_overview",
         }:
-            state["answer"] = ""
+            # state["answer"] = ""
             missing_inputs = self._required_missing_inputs(state)
             follow_up_questions = self._build_follow_up_questions(state)
             state["missing_inputs"] = missing_inputs
@@ -249,61 +190,68 @@ class PlannerAgent:
                 state["status"] = "collecting_inputs"
             else:
                 state["status"] = "ready_for_pipeline"
-            return
-
-        if intent in {"chat", "follow_up"}:
+        
+        elif intent == "chat":
             state["status"] = "ready_for_response"
             state["missing_inputs"] = []
             state["follow_up_questions"] = []
-            return
-
-        if intent == "unsupported":
+          
+        elif intent == "unsupported":
             state["status"] = "unsupported"
             state["missing_inputs"] = []
             state["follow_up_questions"] = []
 
     def _required_missing_inputs(self, state: AgentState) -> list[str]:
         
-        if "missing_inputs" not in state:
-            state["missing_inputs"] = []
-        
         intent = state.get("intent")
         tickers = state.get("tickers") or []
         company_names = state.get("company_names") or []
+        economic_sector = state.get("economic_sector") or []
+        
         missing_inputs = []
-        required_count = 2 if intent == "company_comparison" else 1
-
-        if intent == "company_comparison":
-            if len(tickers) == 0 and len(company_names) == 0:
-                missing_inputs.append("both_companies")
-            elif len(tickers) < 2 and len(company_names) < 2:
-                missing_inputs.append("second_company")
-            else:
-                if len(company_names) > 0 and len(tickers) < required_count:
-                    missing_inputs.append("ticker")
-                if len(tickers) > 0 and len(company_names) < required_count:
-                    missing_inputs.append("company_name")
-        elif intent in {"company_risk_analysis", "company_overview"}:
-            if len(tickers) == 0 and len(company_names) == 0:
+        
+        if intent in ["company_risk_analysis", "company_overview"]:
+            if not tickers:
+                missing_inputs.append("tickers")
+            
+            if not company_names:
                 missing_inputs.append("company")
-            elif len(company_names) > 0 and len(tickers) < 1:
-                missing_inputs.append("ticker")
-            elif len(tickers) > 0 and len(company_names) < 1:
-                missing_inputs.append("company_name")
+
+            if not economic_sector:
+                missing_inputs.append("economic_sector")
+
+        elif intent == "company_comparison":
+
+            if len(tickers) == 0:
+                missing_inputs.append("both_tickers")
+            elif len(tickers) < 2:
+                missing_inputs.append("second_ticker")
+            
+            if len(company_names) == 0:
+                missing_inputs.append("both_names")
+            elif len(company_names) < 2:
+                missing_inputs.append("second_name")
+
+            if len(economic_sector) == 0:
+                missing_inputs.append("both_economic_sectors")
+            elif len(economic_sector) < 2:
+                missing_inputs.append("second_economic_sector")
 
         state["missing_inputs"] = missing_inputs
-
-        return missing_inputs
             
     def _build_follow_up_questions(self, state: AgentState) -> list[str]:
-        state["follow_up_questions"] = [
-            random.choice(PlannerAgent.FOLLOW_UP_QUESTIONS[missing_input])
-            for missing_input in state["missing_inputs"]
-            if missing_input in PlannerAgent.FOLLOW_UP_QUESTIONS
-        ]
+        
+        follow_up_questions = []
 
-        return state["follow_up_questions"]
+        if state["status"] not in ["chat", "unsupported", "done"]:
+            follow_up_questions = [
+                random.choice(MISSING_DATA_QUESTIONS[missing_input])
+                for missing_input in state["missing_inputs"]
+                if missing_input in MISSING_DATA_QUESTIONS
+            ]
 
+        state["follow_up_questions"] = follow_up_questions
+        
 
     # TODO: Change place to utils if necessary into another location
     @staticmethod
