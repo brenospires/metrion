@@ -8,6 +8,8 @@ from data_models.data_domain import DataDomain
 from data_models.data_provider import DataProvider
 from data_models.financial_statement import FinancialStatement
 from data_models.financial_statement_measure import FinancialStatementMeasure
+from data_models.macroeconomic_mesures import MacroeconomicMesures
+from data_models.macroeconomic_metric import MacroeconomicMetric
 from data_models.observation_type import ObservationType
 from data_models.time_series_frequency import TimeSeriesFrequency
 
@@ -60,6 +62,32 @@ class TestDataModels(unittest.TestCase):
                 fiscal_period="FY",
             )
 
+    def test_macroeconomic_metric_rejects_start_date_after_end_date(self) -> None:
+        with self.assertRaises(ValidationError):
+            MacroeconomicMetric(
+                provider_id=1,
+                country="usa",
+                measure=MacroeconomicMesures.CPI_INFLATION,
+                value=3.1,
+                unit="percent",
+                frequency=TimeSeriesFrequency.MONTHLY,
+                start_date=date(2024, 2, 1),
+                end_date=date(2024, 1, 31),
+            )
+
+    def test_macroeconomic_metric_normalizes_country(self) -> None:
+        metric = MacroeconomicMetric(
+            provider_id=1,
+            country=" usa ",
+            measure=MacroeconomicMesures.UNEMPLOYMENT_RATE,
+            value=4.0,
+            unit="percent",
+            frequency=TimeSeriesFrequency.MONTHLY,
+            end_date=date(2024, 1, 31),
+        )
+
+        self.assertEqual(metric.country, "USA")
+
     def test_valid_provider_accepts_domains_and_frequencies(self) -> None:
         provider = DataProvider(
             name="SEC",
@@ -73,4 +101,3 @@ class TestDataModels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

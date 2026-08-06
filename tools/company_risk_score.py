@@ -7,45 +7,13 @@ from data_models.company_sector import (
     DEFAULT_COMPANY_SECTOR,
 )
 from data_models.risk_metric import RISK_METRIC_CONFIGS, MetricRiskConfig
-from utils.numeric import is_finite_number, weighted_average_or_none
-
-
-def _clip_score(value: float) -> float:
-    return max(0.0, min(value, 100.0))
-
-
-def _score_higher_is_better(
-    value: float | None,
-    strong: float,
-    weak: float,
-) -> float | None:
-    if not is_finite_number(value):
-        return None
-
-    if value >= strong:
-        return 0.0
-
-    if value <= weak:
-        return 100.0
-
-    return _clip_score(100.0 * (strong - value) / (strong - weak))
-
-
-def _score_lower_is_better(
-    value: float | None,
-    strong: float,
-    weak: float,
-) -> float | None:
-    if not is_finite_number(value):
-        return None
-
-    if value <= strong:
-        return 0.0
-
-    if value >= weak:
-        return 100.0
-
-    return _clip_score(100.0 * (value - strong) / (weak - strong))
+from utils.numeric import weighted_average_or_none
+from utils.risk_score import (
+    classify_risk_score,
+    clip_score,
+    score_higher_value_is_safer,
+    score_lower_value_is_safer,
+)
 
 
 def _calculate_metric_risk_score(
@@ -53,13 +21,13 @@ def _calculate_metric_risk_score(
     config: MetricRiskConfig,
 ) -> float | None:
     if config.direction == "higher_is_better":
-        return _score_higher_is_better(
+        return score_higher_value_is_safer(
             value=value,
             strong=config.strong,
             weak=config.weak,
         )
 
-    return _score_lower_is_better(
+    return score_lower_value_is_safer(
         value=value,
         strong=config.strong,
         weak=config.weak,
@@ -222,26 +190,7 @@ def _calculate_confidence_score(
         if contribution["available"]
     )
 
-    return _clip_score(100.0 * available_weight / total_weight)
-
-
-def _classify_risk_score(score: float | None) -> str:
-    if score is None:
-        return "Unavailable"
-
-    if score < 20:
-        return "Very low risk"
-
-    if score < 40:
-        return "Low"
-
-    if score < 60:
-        return "Moderate risk"
-
-    if score < 80:
-        return "High risk"
-
-    return "Very high risk"
+    return clip_score(100.0 * available_weight / total_weight)
 
 
 def calculate_company_risk_score(
@@ -325,7 +274,7 @@ def calculate_company_risk_score(
     # Clamp calculated scores to the expected 0-100 range. The score is
     # left as None when no category score was available.
     if risk_score is not None:
-        risk_score = _clip_score(risk_score)
+        risk_score = clip_score(risk_score)
 
     # Build explicit metric availability lists for downstream prompts,
     # UI display, and debugging. These lists are derived from the same
@@ -349,7 +298,7 @@ def calculate_company_risk_score(
         # Overall 0-100 risk score, where higher values indicate higher risk.
         "risk_score": risk_score,
         # Human-readable bucket derived from the overall risk score.
-        "risk_bucket": _classify_risk_score(score=risk_score),
+        "risk_bucket": classify_risk_score(score=risk_score),
         # Percentage of configured confidence weight covered by available metrics.
         "confidence_score": _calculate_confidence_score(metric_contributions=metric_contributions),
         # Effective sector after applying the default-sector fallback.

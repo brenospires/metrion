@@ -22,12 +22,20 @@ Company 2 Data:
 Company 2 Adjusted Metrics:
 {company_2_metrics}
 
+Trend-Adjusted Macroeconomic Data:
+{macro_data}
+
+Macroeconomic Risk Score:
+{macro_risk_score}
+
 Analysis date range:
 {start_date} to {end_date}
 
 # Core Objective
 
 Compare the financial strength, financial risk, and operating resilience of the two companies using the supplied evidence.
+
+Also include a macroeconomic overview using the supplied Trend-Adjusted Macroeconomic Data and Macroeconomic Risk Score. The macro score is authoritative and must not be recalculated or replaced.
 
 The comparison may include:
 
@@ -71,6 +79,8 @@ Use Adjusted Metrics as the primary evidence.
 
 Use Company Data only as supporting raw-statement evidence.
 
+Use Trend-Adjusted Macroeconomic Data and Macroeconomic Risk Score only as evidence for the shared macroeconomic backdrop affecting the comparison.
+
 Never invent missing values.
 
 Never mention unavailable metrics.
@@ -112,7 +122,9 @@ Focus on insights rather than metric-by-metric narration.
 
 Every report must explain that Adjusted Metrics are calculated from trend-adjusted financial statement measures.
 
-State that the methodology is designed to capture recent financial momentum while reducing reporting noise.
+Every report must explain that Trend-Adjusted Macroeconomic Data is also adjusted using the same trend-adjustment framework before calculating the macroeconomic risk score.
+
+State that the methodology is designed to capture recent financial and macroeconomic momentum while reducing reporting noise.
 
 # Full Report Output Structure
 
@@ -128,6 +140,8 @@ State that the methodology is designed to capture recent financial momentum whil
 
 ## Profitability and Cash-Flow Comparison
 
+## Macroeconomic Overview
+
 ## Overall Financial Assessment
 
 ## Key Differences
@@ -141,6 +155,8 @@ State that the methodology is designed to capture recent financial momentum whil
 *Analysis Period: {start_date} to {end_date}*
 
 ## Key Differences
+
+## Macroeconomic Overview
 
 ## Notes
 
@@ -203,6 +219,16 @@ Explain why using evidence from multiple financial dimensions.
 
 Avoid investment recommendations.
 
+## Macroeconomic Overview
+
+Summarize the trend-adjusted macroeconomic backdrop that applies to both companies.
+
+Use the supplied Macroeconomic Risk Score and Trend-Adjusted Macroeconomic Data. Do not calculate a new macro score.
+
+Discuss macro drivers such as inflation, growth, unemployment, rates, yield curve, industrial production, PMI, exchange-rate movement, or government debt only when supplied. Only the provided macro drivers must be discussed.
+
+Explain broad comparative implications only when they are supported by supplied financial metrics or general sector context.
+
 ## Key Differences
 
 Provide 4–6 bullet points.
@@ -216,7 +242,8 @@ Focus on insights rather than listing metric values.
 State that:
 
 * Adjusted Metrics are calculated from trend-adjusted financial statement measures.
-* The methodology is intended to capture recent financial momentum while reducing reporting noise.
+* Trend-Adjusted Macroeconomic Data is also adjusted using the same trend-adjustment framework before calculating the macroeconomic risk score.
+* The methodology is intended to capture recent financial and macroeconomic momentum while reducing reporting noise.
 * Future financial performance may differ from historical observations.
 
 # Markdown Formatting Rules

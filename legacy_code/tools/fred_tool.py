@@ -56,49 +56,7 @@ class FREDTool:
         self.fred = Fred(api_key=resolved_api_key)
         self._repository: Optional[FREDRepository] = None
 
-    def get_macro_data(
-        self,
-        indicators: Optional[list[str] | dict[str, str]] = None,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
-        refresh: bool = False,
-    ) -> dict[str, Any]:
-        """
-        Public method used by ResearcherNode.
-
-        Returns normalized macroeconomic data for one or more FRED indicators.
-
-        If indicators is None, the default macro basket is used.
-        """
-
-        start_date = start_date or self.DEFAULT_START_DATE
-
-        normalized_indicators = self._normalize_indicators(indicators)
-
-        results: dict[str, Any] = {}
-        errors: list[str] = []
-
-        for series_id, indicator_name in normalized_indicators.items():
-            result = self.get_indicator_data(
-                series_id=series_id,
-                indicator_name=indicator_name,
-                start_date=start_date,
-                end_date=end_date,
-                refresh=refresh,
-            )
-
-            results[series_id] = result
-
-            for error in result.get("errors", []):
-                errors.append(error)
-
-        return {
-            "indicators": results,
-            "start_date": start_date,
-            "end_date": end_date,
-            "errors": errors,
-        }
-
+    
     def get_indicator_data(
         self,
         series_id: str,

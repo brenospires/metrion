@@ -51,6 +51,8 @@ class MessengerAgent:
         
         financial_statements = self._remove_none_metrics(self.state['company_data'])
         report_metrics = self._remove_none_metrics(self.state["company_metrics"])
+        macro_data = self._remove_none_values(self.state.get("macro_data") or {})
+        macro_risk_score = self.state.get("macro_risk_score", {})
 
         print(self.state['company_risk_scores'])
 
@@ -65,6 +67,8 @@ class MessengerAgent:
             financial_statements=financial_statements,
             report_metrics=report_metrics,
             company_risk_scores=str(self.state['company_risk_scores'][ticker]),
+            macro_data=macro_data,
+            macro_risk_score=str(macro_risk_score),
             start_date=self.state['start_date'],
             end_date=self.state['end_date'])
 
@@ -77,6 +81,8 @@ class MessengerAgent:
 
         company_data = self._remove_none_metrics(self.state["company_data"])
         company_metrics = self._remove_none_metrics(self.state["company_metrics"])
+        macro_data = self._remove_none_values(self.state.get("macro_data") or {})
+        macro_risk_score = self.state.get("macro_risk_score", {})
 
         company_1_ticker = self.state["tickers"][0]
         company_2_ticker = self.state["tickers"][1]
@@ -92,6 +98,8 @@ class MessengerAgent:
             company_2_ticker=company_2_ticker,
             company_2_financial_statements=company_data[company_2_ticker],
             company_2_metrics=company_metrics[company_2_ticker],
+            macro_data=macro_data,
+            macro_risk_score=str(macro_risk_score),
             start_date=self.state["start_date"],
             end_date=self.state["end_date"],
             requested_section=self.state.get("user_query"),
@@ -146,4 +154,12 @@ class MessengerAgent:
                 if value is not None
             }
             for ticker, ticker_metrics in metrics.items()
+        }
+
+    @staticmethod
+    def _remove_none_values(values: dict) -> dict:
+        return {
+            name: value
+            for name, value in values.items()
+            if value is not None
         }

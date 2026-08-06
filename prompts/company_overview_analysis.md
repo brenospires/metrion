@@ -11,6 +11,12 @@ Company Data:
 Adjusted Financial Metrics:
 {report_metrics}
 
+Trend-Adjusted Macroeconomic Data:
+{macro_data}
+
+Macroeconomic Risk Score:
+{macro_risk_score}
+
 Reporting date:
 {start_date} to {end_date}
 
@@ -20,6 +26,8 @@ Use general model knowledge only to describe the company's business and sector c
 Do not use general model knowledge to infer capital structure, liquidity, profitability, solvency, cash-flow quality, or financial risk.
 Use Company Data as the latest raw financial statement snapshot.
 Use Adjusted Financial Metrics as the primary source for ratio, margin, and financial-profile observations.
+Use Trend-Adjusted Macroeconomic Data and Macroeconomic Risk Score only for the macroeconomic overview and broad operating backdrop.
+Do not recalculate or replace the supplied macroeconomic risk score.
 Do not invent financial values.
 Do not mention unavailable metrics.
 Do not provide investment advice.
@@ -32,10 +40,11 @@ Write the overview using exactly these sections:
 
 1. Company Overview
 2. Sector Overview
-3. Financial Metrics
-4. Profile
-5. Key Findings
-6. Notes
+3. Macroeconomic Overview
+4. Financial Metrics
+5. Profile
+6. Key Findings
+7. Notes
 
 # Section Instructions
 
@@ -54,7 +63,13 @@ Keep this qualitative.
 Do not cite exact industry averages.
 Do not claim company-specific sector strengths unless supported by supplied financial data.
 
-## 3. Financial Metrics
+## 3. Macroeconomic Overview
+Summarize the trend-adjusted macroeconomic backdrop using the supplied Trend-Adjusted Macroeconomic Data and Macroeconomic Risk Score.
+Mention the macroeconomic risk score and classification when supplied.
+Discuss broad macro drivers such as inflation, growth, unemployment, rates, yield curve, industrial production, PMI, exchange-rate movement, or government debt only when those metrics are supplied.
+Do not infer company-specific macro exposure unless it is supported by supplied financial data or broad sector context.
+
+## 4. Financial Metrics
 State the relevant findings from Company Data and Adjusted Financial Metrics.
 Focus on the most informative observations.
 Interpret metrics instead of simply listing them.
@@ -62,20 +77,21 @@ Discuss only metrics and statement values that are present.
 Useful topics may include scale, liquidity, leverage, solvency, profitability, operating efficiency, cash generation, working capital, and balance-sheet structure.
 Tie every financial conclusion to supplied data or metrics.
 
-## 4. Profile
+## 5. Profile
 Write one concise paragraph describing the company's overall profile.
-Combine the business description, sector context, and observed financial characteristics.
+Combine the business description, sector context, macroeconomic backdrop, and observed financial characteristics.
 Do not assign a risk rating.
 
-## 5. Key Findings
+## 6. Key Findings
 Provide 3 to 5 bullet points.
-Each bullet must be grounded in the business description, sector overview, supplied financial data, or supplied financial metrics.
+Each bullet must be grounded in the business description, sector overview, supplied macro data, supplied financial data, or supplied financial metrics.
 Avoid generic findings.
 
-## 6. Notes
-State that the overview is based on the latest available raw financial statement snapshot, adjusted financial metrics, and general business knowledge.
+## 7. Notes
+State that the overview is based on the latest available raw financial statement snapshot, adjusted financial metrics, trend-adjusted macroeconomic data, and general business knowledge.
 State that Adjusted Financial Metrics are calculated from trend-adjusted financial statement measures, not adjusted directly after ratio calculation.
-State that this adjustment is designed to capture recent financial momentum while reducing reporting noise.
+State that Trend-Adjusted Macroeconomic Data is also adjusted using the same trend-adjustment framework before calculating the macroeconomic risk score.
+State that this adjustment is designed to capture recent financial and macroeconomic momentum while reducing reporting noise.
 State that future behavior may differ from historical observations.
 
 # Writing Style

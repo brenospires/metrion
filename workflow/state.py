@@ -58,12 +58,13 @@ class AgentState(TypedDict, total=False):
     
     # Research outputs
     company_data: dict[str, dict[str, Any]]
-    macro_data: dict[str, dict[str, Any]]
+    macro_data: dict[str, Any]
 
     # Computation outputs
     company_metrics: dict[str, dict[str, Any]]
     company_risk_scores: dict[str, dict[str, Any]]
     comparison_metrics: dict[str, Any] | None
+    macro_risk_score: dict[str, Any] | None
     macro_summary: dict[str, Any] | None
 
     # Control / diagnostics

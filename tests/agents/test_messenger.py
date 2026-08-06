@@ -23,6 +23,14 @@ class TestMessengerAgent(unittest.TestCase):
                 "AAPL": {"current_ratio": 1.2, "cash_ratio": None},
                 "MSFT": {"current_ratio": 1.8, "cash_ratio": 0.5},
             },
+            "macro_data": {
+                "cpi_inflation": 3.5,
+                "gdp_growth": None,
+            },
+            "macro_risk_score": {
+                "macroeconomic_risk_score": 42.0,
+                "risk_bucket": "Moderate risk",
+            },
             "llm_usage_by_agent": {},
             "context_window_tokens": 1000,
         }
@@ -40,7 +48,10 @@ class TestMessengerAgent(unittest.TestCase):
         self.assertIn("Apple Inc. (AAPL) vs Microsoft Corp. (MSFT)", rendered_prompt)
         self.assertIn("Company 1 Adjusted Metrics", rendered_prompt)
         self.assertIn("Company 2 Adjusted Metrics", rendered_prompt)
+        self.assertIn("Trend-Adjusted Macroeconomic Data", rendered_prompt)
+        self.assertIn("Macroeconomic Risk Score", rendered_prompt)
         self.assertNotIn("cash_ratio': None", rendered_prompt)
+        self.assertNotIn("gdp_growth': None", rendered_prompt)
 
     def test_follow_up_without_prior_report_uses_no_analysis_response(self) -> None:
         state = {

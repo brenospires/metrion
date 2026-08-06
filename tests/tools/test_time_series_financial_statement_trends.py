@@ -2,10 +2,10 @@ import unittest
 
 import pandas as pd
 
-from tools.financial_statement_trends import FinancialStatementTrends
+from tools.time_series_trends import TimeSeriesTrends
 
 
-class TestFinancialStatementTrends(unittest.TestCase):
+class TestTimeSeriesFinancialStatementTrends(unittest.TestCase):
     def test_returns_latest_row_without_trend_adjustment_for_short_series(self) -> None:
         data = pd.DataFrame(
             {
@@ -15,7 +15,7 @@ class TestFinancialStatementTrends(unittest.TestCase):
             }
         )
 
-        adjusted = FinancialStatementTrends().adjust_financial_statements_by_trend(data)
+        adjusted = TimeSeriesTrends().adjust_financial_statements_by_trend(data)
 
         self.assertEqual(len(adjusted), 1)
         self.assertEqual(adjusted["assets"].iloc[0], 120.0)
@@ -23,7 +23,7 @@ class TestFinancialStatementTrends(unittest.TestCase):
 
     def test_requires_end_date_column(self) -> None:
         with self.assertRaises(ValueError):
-            FinancialStatementTrends().adjust_financial_statements_by_trend(
+            TimeSeriesTrends().adjust_financial_statements_by_trend(
                 pd.DataFrame({"assets": [100.0]})
             )
 
@@ -45,7 +45,7 @@ class TestFinancialStatementTrends(unittest.TestCase):
             }
         )
 
-        adjusted = FinancialStatementTrends().adjust_financial_statements_by_trend(data)
+        adjusted = TimeSeriesTrends().adjust_financial_statements_by_trend(data)
 
         self.assertEqual(len(adjusted), 1)
         self.assertNotEqual(adjusted["assets"].iloc[0], 146.41)
@@ -54,7 +54,7 @@ class TestFinancialStatementTrends(unittest.TestCase):
 
     def test_rejects_empty_dataframe(self) -> None:
         with self.assertRaises(ValueError):
-            FinancialStatementTrends().adjust_financial_statements_by_trend(
+            TimeSeriesTrends().adjust_financial_statements_by_trend(
                 pd.DataFrame()
             )
 
