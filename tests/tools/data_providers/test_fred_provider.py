@@ -20,12 +20,14 @@ class FakeFredClient:
         series_id: str,
         observation_start: str,
         observation_end: str,
+        **options: str,
     ) -> pd.Series:
         self.calls.append(
             {
                 "series_id": series_id,
                 "observation_start": observation_start,
                 "observation_end": observation_end,
+                "options": options,
             }
         )
         return self.series_by_id.get(series_id, pd.Series(dtype="float64"))
@@ -126,6 +128,69 @@ class TestFredProvider(unittest.TestCase):
                 measures=[MacroeconomicMesures.PMI],
             )
 
+
+    def _fetch_single_measure(
+        self,
+        measure: MacroeconomicMesures,
+        series_id: str,
+        period_starts: list[str],
+        values: list[float],
+    ) -> tuple[pd.DataFrame, FakeFredClient]:
+        client = FakeFredClient(
+            {series_id: pd.Series(values, index=pd.to_datetime(period_starts))}
+        )
+        provider = FredProvider(provider=build_provider(), fred_client=client)
+        result = provider.fetch_macroeconomic_metrics(
+            country="USA",
+            frequency=TimeSeriesFrequency.MONTHLY,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 31),
+            measures=[measure],
+        )
+        return result, client
+
+    def test_level_series_are_requested_as_year_over_year_change(self) -> None:
+        for measure, series_id in (
+            (MacroeconomicMesures.CPI_INFLATION, "CPIAUCSL"),
+            (MacroeconomicMesures.INDUSTRIAL_PRODUCTION, "INDPRO"),
+        ):
+            _, client = self._fetch_single_measure(
+                measure, series_id, ["2024-01-01"], [3.1]
+            )
+            self.assertEqual(client.calls[0]["options"], {"units": "pc1"})
+
+    def test_gdp_uses_real_gdp_change_at_native_quarterly_periods(self) -> None:
+        result, client = self._fetch_single_measure(
+            MacroeconomicMesures.GDP_GROWTH, "GDPC1", ["2024-04-01"], [2.8]
+        )
+
+        self.assertEqual(client.calls[0]["series_id"], "GDPC1")
+        self.assertEqual(client.calls[0]["options"], {"units": "pc1"})
+        self.assertEqual(
+            result.index.get_level_values("end_date")[0],
+            pd.Timestamp("2024-06-30"),
+        )
+
+    def test_daily_series_are_averaged_into_monthly_periods(self) -> None:
+        result, client = self._fetch_single_measure(
+            MacroeconomicMesures.GOV_10Y_YIELD, "DGS10", ["2024-02-01"], [4.2]
+        )
+
+        self.assertEqual(
+            client.calls[0]["options"],
+            {"frequency": "m", "aggregation_method": "avg"},
+        )
+        self.assertEqual(
+            result.index.get_level_values("end_date")[0],
+            pd.Timestamp("2024-02-29"),
+        )
+
+    def test_monthly_series_need_no_conversion(self) -> None:
+        _, client = self._fetch_single_measure(
+            MacroeconomicMesures.UNEMPLOYMENT_RATE, "UNRATE", ["2024-01-01"], [3.7]
+        )
+
+        self.assertEqual(client.calls[0]["options"], {})
 
 if __name__ == "__main__":
     unittest.main()

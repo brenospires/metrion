@@ -175,6 +175,24 @@ class CompanyMetrics:
 
         return metrics
 
+    def calculate_metric_series(
+        self,
+        statements: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """Calculate metrics for every period, keeping each period's end_date."""
+
+        if "end_date" not in statements.columns:
+            raise ValueError("Metric series requires an end_date column")
+
+        rows = []
+        for position in range(len(statements)):
+            period = statements.iloc[[position]]
+            metrics = self.calculate_metrics(period)
+            metrics["end_date"] = period["end_date"].iloc[0]
+            rows.append(metrics)
+
+        return pd.DataFrame(rows, columns=["end_date", *self.METRIC_COLUMNS])
+
     def _calculate_cash_ratio(
         self,
         cash: object,

@@ -8,6 +8,9 @@ ollama
 
 pandas
 numpy
+scipy
+pymc
+arviz
 
 sqlalchemy
 psycopg2-binary

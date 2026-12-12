@@ -2,8 +2,12 @@ import unittest
 
 import pandas as pd
 
+from datetime import date
+
 from utils.time_series import (
+    period_end_date,
     pivot_time_series,
+    drop_incomplete_periods,
 )
 
 
@@ -46,6 +50,32 @@ class TestTimeSeriesUtilities(unittest.TestCase):
                 group_columns=("ticker",),
             )
 
+
+    def test_period_end_date_moves_period_start_to_period_end(self) -> None:
+        self.assertEqual(period_end_date(date(2024, 2, 1), "monthly"), date(2024, 2, 29))
+        self.assertEqual(period_end_date(date(2024, 4, 1), "quarterly"), date(2024, 6, 30))
+        self.assertEqual(period_end_date(date(2024, 1, 1), "annual"), date(2024, 12, 31))
+        self.assertEqual(period_end_date(date(2024, 5, 7), "daily"), date(2024, 5, 7))
+
+    def test_period_end_date_rejects_unknown_frequency(self) -> None:
+        with self.assertRaises(ValueError):
+            period_end_date(date(2024, 1, 1), "weekly")
+
+    def test_drop_incomplete_periods_keeps_only_finished_periods(self) -> None:
+        data = pd.DataFrame(
+            {
+                "end_date": pd.to_datetime(["2026-10-31", "2026-11-30", "2026-12-31"]),
+                "gov_10y_yield": [4.1, 4.2, 4.3],
+            }
+        )
+
+        complete = drop_incomplete_periods(data, date(2026, 12, 10))
+
+        self.assertEqual(list(complete["gov_10y_yield"]), [4.1, 4.2])
+
+    def test_drop_incomplete_periods_requires_end_date(self) -> None:
+        with self.assertRaises(ValueError):
+            drop_incomplete_periods(pd.DataFrame({"x": [1]}), date(2026, 1, 1))
 
 if __name__ == "__main__":
     unittest.main()

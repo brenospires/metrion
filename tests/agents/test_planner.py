@@ -49,6 +49,41 @@ class TestPlannerAgent(unittest.TestCase):
         self.assertEqual(len(state["follow_up_questions"]), 1)
 
 
+    def test_follow_up_keeps_analysis_context_the_llm_does_not_echo(self) -> None:
+        history = [{"question": "Why?", "answer": "Because."}]
+        current_state = {
+            "status": "done",
+            "intent": "chat",
+            "last_report": "Prior report",
+            "last_metrics": {"AAPL": {"current_ratio": 1.2}},
+            "last_score": {"AAPL": {"risk_score": 40.0}},
+            "current_company": ["Apple"],
+            "follow_up_history": history,
+        }
+        llm = FakeLLM(
+            {
+                "intent": "follow_up",
+                "tickers": [],
+                "company_names": [],
+                "economic_sector": [],
+                "start_date": None,
+                "end_date": None,
+                "answer": "",
+            }
+        )
+
+        state = PlannerAgent(llm=llm).get_state(
+            "And compared to last year?", current_state=current_state
+        )
+
+        self.assertEqual(state["status"], "ready_for_response")
+        self.assertEqual(state["last_report"], "Prior report")
+        self.assertEqual(state["last_metrics"], {"AAPL": {"current_ratio": 1.2}})
+        self.assertEqual(state["last_score"], {"AAPL": {"risk_score": 40.0}})
+        self.assertEqual(state["current_company"], ["Apple"])
+        self.assertEqual(state["follow_up_history"], history)
+        self.assertNotIn("Because.", llm.prompts[0])
+
 if __name__ == "__main__":
     unittest.main()
 

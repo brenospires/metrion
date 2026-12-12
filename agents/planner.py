@@ -9,8 +9,11 @@ from utils.tokens import update_token_usage
 from workflow.state import AgentState
 from llm.llm import get_llm
 
+from workflow.state import Intent, PlannerStatus
+from config.system_defaults import SEC_DEFAULT_HISTORY_YEARS
+
 class PlannerAgent:
-    """Agent responsible for extracting structured conversation state from user input."""
+    """Agent responsible for extracting structured data from user queries and determining the next steps in the workflow."""
 
     def __init__(self, llm=None):
         self.llm = llm or get_llm()
@@ -25,8 +28,8 @@ class PlannerAgent:
         current_date = datetime.now().strftime("%Y-%m-%d")
         state_context = current_state or {
             "user_query": query,
-            "status": "collecting_inputs", 
-            "intent": None, 
+            "status": "", 
+            "intent": Intent.COLLECTING_INPUTS.value, 
             "tickers": [], 
             "company_names": [], 
             "economic_sector": [],
@@ -49,7 +52,7 @@ class PlannerAgent:
             prompt,
             today=current_date,
             query=query,
-            current_state=str(state_context),
+            current_state=str(self._planner_prompt_context(state_context)),
         )
         
         # DEBUG: Log the prompt being sent
@@ -72,6 +75,7 @@ class PlannerAgent:
         response = parse_planner_json(response_content)
         state = AgentState(**response)
         self._preserve_token_usage(state, state_context)
+        self._preserve_analysis_context(state, state_context)
         update_token_usage(state, llm_response, agent_name="planner")
 
         if "tickers" in state:
@@ -112,6 +116,30 @@ class PlannerAgent:
         state["messenger_token_limit"] = current_state.get("messenger_token_limit", 0)
 
     @staticmethod
+    def _planner_prompt_context(state_context: AgentState | dict) -> dict:
+        """Leave follow-up history out of the planner prompt to keep it small."""
+
+        return {
+            key: value
+            for key, value in state_context.items()
+            if key != "follow_up_history"
+        }
+
+    @staticmethod
+    def _preserve_analysis_context(state: AgentState, current_state: AgentState | dict) -> None:
+        """Keep the previous analysis, which the planner LLM does not echo back."""
+
+        for key in (
+            "last_report",
+            "last_score",
+            "last_metrics",
+            "current_company",
+            "follow_up_history",
+        ):
+            if key in current_state:
+                state[key] = current_state[key]
+
+    @staticmethod
     def _response_content(response: object) -> str:
         content = getattr(response, "content", response)
         return str(content).strip()
@@ -148,7 +176,7 @@ class PlannerAgent:
         if not state.get("start_date") and not state.get("end_date"):
                 
             last_complete_year = datetime.now().year - 1
-            start_year = last_complete_year - 4
+            start_year = last_complete_year - (SEC_DEFAULT_HISTORY_YEARS - 1)
             default_start_date = f"{start_year}-01-01"
 
             default_end_date = f"{last_complete_year}-12-31"
@@ -191,7 +219,7 @@ class PlannerAgent:
             else:
                 state["status"] = "ready_for_pipeline"
         
-        elif intent == "chat":
+        elif intent in {"chat", "follow_up"}:
             state["status"] = "ready_for_response"
             state["missing_inputs"] = []
             state["follow_up_questions"] = []

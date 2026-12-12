@@ -61,11 +61,20 @@ class AgentState(TypedDict, total=False):
     macro_data: dict[str, Any]
 
     # Computation outputs
+    # Observed metrics from the latest reported period, given to the model.
     company_metrics: dict[str, dict[str, Any]]
+    # Historical-baseline metrics used only for risk scoring.
+    company_scoring_metrics: dict[str, dict[str, float | None]]
     company_risk_scores: dict[str, dict[str, Any]]
+    # Peer-market Bayesian predictions for canonical raw statement measures.
+    company_financial_forecasts: dict[str, dict[str, Any]]
+    # Deterministic ratios calculated from the posterior-median t+1 statement.
+    company_prospective_metrics: dict[str, dict[str, float | None]]
+    company_prospective_risk_scores: dict[str, dict[str, Any]]
     comparison_metrics: dict[str, Any] | None
+    # Historical-baseline macro values used only for risk scoring.
+    macro_scoring_data: dict[str, float | None]
     macro_risk_score: dict[str, Any] | None
-    macro_summary: dict[str, Any] | None
 
     # Control / diagnostics
     errors: list[str]
@@ -96,3 +105,5 @@ class AgentState(TypedDict, total=False):
     last_metrics: dict[str, Any] | None
     last_score: dict[str, Any] | None
     current_company: str | None
+    # Last follow-up turns about the current analysis: {"question", "answer"}.
+    follow_up_history: list[dict[str, str]]

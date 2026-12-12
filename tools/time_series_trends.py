@@ -1,108 +1,79 @@
-"""Domain-aware time-series trend adjustments."""
+"""Historical baselines that soften one-off anomalies before risk scoring."""
+
+from statistics import median
 
 import pandas as pd
 
-from config.trend_analysis import (
-    MAX_TREND_ADJUSTMENT,
-    MIN_TREND_ADJUSTMENT,
-    NO_TREND_ADJUSTMENT_MAX_PERIODS,
-)
-from data_models.financial_statement_measure import (
-    FINANCIAL_STATEMENT_MEASURE_INFO,
-    FinancialStatementMeasure,
-    FinancialStatementMeasureType,
-)
-from data_models.macroeconomic_mesures import MacroeconomicMesures
-from data_models.macroeconomic_risk_metric import MACROECONOMIC_RISK_CONFIGS
+from utils.numeric import to_float_or_none
 
 
 class TimeSeriesTrends:
-    def adjust_financial_statements_by_trend(
+    def calculate_historical_baseline(
         self,
         df: pd.DataFrame,
-    ) -> pd.DataFrame:
-        direction_by_column = {}
+        columns: list[str] | tuple[str, ...],
+        window: int,
+    ) -> dict[str, float | None]:
+        """
+        Estimate each column's value at t-1 from the periods before the latest one.
 
-        for column in df.columns:
-            try:
-                measure = FinancialStatementMeasure(column)
-            except ValueError:
-                continue
+        The latest period is excluded, and the baseline is a Theil-Sen line fitted
+        to the last ``window`` historical periods, read at t-1. Columns whose
+        latest observed value is missing return ``None``. Series with fewer than
+        ``window + 1`` periods return the latest observed values unchanged.
+        """
 
-            measure_type = FINANCIAL_STATEMENT_MEASURE_INFO[measure]["measure_type"]
-            direction_by_column[column] = (
-                -1.0
-                if measure_type is FinancialStatementMeasureType.FLOW
-                else 1.0
-            )
-
-        return self._adjust_by_trend(
-            df=df,
-            direction_by_column=direction_by_column,
-            data_label="Financial statements",
-        )
-
-    def adjust_macroeconomic_metrics_by_trend(
-        self,
-        df: pd.DataFrame,
-    ) -> pd.DataFrame:
-        direction_by_column = {}
-
-        for column in df.columns:
-            try:
-                measure = MacroeconomicMesures(column)
-            except ValueError:
-                continue
-
-            config = MACROECONOMIC_RISK_CONFIGS.get(measure)
-            if config is None:
-                continue
-
-            direction_by_column[column] = (
-                1.0
-                if config.direction == "higher_is_riskier"
-                else -1.0
-            )
-
-        return self._adjust_by_trend(
-            df=df,
-            direction_by_column=direction_by_column,
-            data_label="Macroeconomic metrics",
-        )
-
-    def _adjust_by_trend(
-        self,
-        df: pd.DataFrame,
-        direction_by_column: dict[str, float],
-        data_label: str,
-    ) -> pd.DataFrame:
         if df.empty:
-            raise ValueError(f"{data_label} DataFrame is empty")
+            raise ValueError("Time-series DataFrame is empty")
         if "end_date" not in df.columns:
-            raise ValueError(f"{data_label} require an end_date column")
+            raise ValueError("Time-series data requires an end_date column")
 
         df = df.sort_values(by=["end_date"])
-        df_trend = df.iloc[:-1].copy()
-        df_current = df.iloc[[-1]].copy()
+        latest_row = df.iloc[-1]
+        history = df.iloc[:-1].tail(window)
+        has_enough_history = len(df) > window
 
-        if len(df) <= NO_TREND_ADJUSTMENT_MAX_PERIODS:
-            return df_current
-
-        df_trends = df_trend.ffill()
-
-        for column, direction in direction_by_column.items():
-            if column not in df_trend.columns:
-                continue
-
-            trend = df_trends[column].pct_change(fill_method=None).dropna()
-            if trend.empty:
-                continue
-
-            trend_signal = trend.ewm(alpha=0.35).mean().iloc[-1]
-            score = (trend < trend_signal).mean()
-            adjustment = MIN_TREND_ADJUSTMENT + score * (
-                MAX_TREND_ADJUSTMENT - MIN_TREND_ADJUSTMENT
+        if not has_enough_history:
+            print(
+                f"[TRENDS] {len(df)} periods available; a baseline needs "
+                f"{window + 1}. Using latest observed values for scoring."
             )
-            df_current[column] *= 1 + adjustment * direction
 
-        return df_current
+        baselines: dict[str, float | None] = {}
+
+        for column in columns:
+            if column not in df.columns:
+                baselines[column] = None
+                continue
+
+            latest_value = to_float_or_none(latest_row[column])
+            if latest_value is None or not has_enough_history:
+                baselines[column] = latest_value
+                continue
+
+            baselines[column] = self._theil_sen_value_at_last_position(
+                history[column].tolist()
+            )
+
+        return baselines
+
+    @staticmethod
+    def _theil_sen_value_at_last_position(values: list[object]) -> float | None:
+        """Fit a Theil-Sen line by position and return its value at the last one."""
+
+        points = [
+            (position, value)
+            for position, raw_value in enumerate(values)
+            if (value := to_float_or_none(raw_value)) is not None
+        ]
+        if len(points) < 2:
+            return None
+
+        slope = median(
+            (right_value - left_value) / (right_position - left_position)
+            for index, (left_position, left_value) in enumerate(points)
+            for right_position, right_value in points[index + 1:]
+        )
+        intercept = median(value - slope * position for position, value in points)
+
+        return intercept + slope * (len(values) - 1)

@@ -1,7 +1,12 @@
 import unittest
 from unittest.mock import patch
 
-from workflow.routes import get_route
+from config.system_defaults import MAX_FOLLOW_UP_TURNS
+from workflow.routes import (
+    get_route,
+    _append_follow_up_turn,
+    _save_completed_company_analysis,
+)
 
 
 class FakePlannerAgent:
@@ -147,6 +152,80 @@ class TestRoutes(unittest.TestCase):
         self.assertEqual(updated["answer"], "Follow-up answer")
         self.assertEqual(CapturingMessengerAgent.seen_last_report, "Prior report")
 
+
+
+class TestFollowUpHistory(unittest.TestCase):
+    def _answered_follow_up(self, question: str, history: list | None = None) -> dict:
+        return {
+            "intent": "follow_up",
+            "user_query": question,
+            "answer": f"Answer to {question}",
+            "last_report": "Prior report",
+            "last_metrics": {"AAPL": {"current_ratio": 1.2}},
+            "follow_up_history": history or [],
+        }
+
+    def test_appends_question_and_answer(self) -> None:
+        state = self._answered_follow_up("Why?")
+
+        _append_follow_up_turn(state)
+
+        self.assertEqual(
+            state["follow_up_history"],
+            [{"question": "Why?", "answer": "Answer to Why?"}],
+        )
+
+    def test_keeps_only_the_latest_turns_dropping_the_oldest(self) -> None:
+        history = [
+            {"question": f"Q{number}", "answer": f"A{number}"}
+            for number in range(1, MAX_FOLLOW_UP_TURNS + 1)
+        ]
+        state = self._answered_follow_up("Newest", history)
+
+        _append_follow_up_turn(state)
+
+        self.assertEqual(len(state["follow_up_history"]), MAX_FOLLOW_UP_TURNS)
+        self.assertEqual(state["follow_up_history"][0]["question"], "Q2")
+        self.assertEqual(state["follow_up_history"][-1]["question"], "Newest")
+
+    def test_skips_answers_given_without_a_previous_analysis(self) -> None:
+        state = self._answered_follow_up("Why?")
+        state["last_report"] = None
+
+        _append_follow_up_turn(state)
+
+        self.assertEqual(state["follow_up_history"], [])
+
+    def test_new_company_analysis_resets_history(self) -> None:
+        state = {
+            "answer": "New report",
+            "company_metrics": {"MSFT": {"current_ratio": 1.8}},
+            "follow_up_history": [{"question": "Old?", "answer": "Old."}],
+        }
+
+        _save_completed_company_analysis(state)
+
+        self.assertEqual(state["follow_up_history"], [])
+        self.assertEqual(state["last_report"], "New report")
+
+    def test_new_query_after_done_goes_back_to_planner(self) -> None:
+        class CapturingPlannerAgent:
+            seen_state = None
+
+            def get_state(self, query: str, current_state: dict | None = None) -> dict:
+                CapturingPlannerAgent.seen_state = current_state
+                return {
+                    "status": "collecting_inputs",
+                    "intent": "company_overview",
+                    "answer": "",
+                }
+
+        state = {"status": "done", "intent": "chat", "last_report": "Prior report"}
+
+        with patch("workflow.routes.PlannerAgent", CapturingPlannerAgent):
+            get_route(state, "Tell me about Apple")
+
+        self.assertEqual(CapturingPlannerAgent.seen_state["last_report"], "Prior report")
 
 if __name__ == "__main__":
     unittest.main()

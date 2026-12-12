@@ -15,12 +15,12 @@ class TestPrompts(unittest.TestCase):
 
     def test_render_prompt_raises_for_missing_placeholder(self) -> None:
         with self.assertRaises(KeyError):
-            render_prompt("Hello {name} from {company}", name="Aegis")
+            render_prompt("Hello {name} from {company}", name="Metrion")
 
     def test_render_prompt_formats_supplied_values(self) -> None:
-        rendered = render_prompt("Hello {name}", name="Aegis")
+        rendered = render_prompt("Hello {name}", name="Metrion")
 
-        self.assertEqual(rendered, "Hello Aegis")
+        self.assertEqual(rendered, "Hello Metrion")
 
 
 if __name__ == "__main__":

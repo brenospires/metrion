@@ -220,7 +220,11 @@ __marimo__/
 # Data
 *.db
 *.csv
+data/models/*.json
+data/models/*.nc
 
 .env
 .agents
 .codex
+
+AGENTS.md

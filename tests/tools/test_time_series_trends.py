@@ -1,84 +1,111 @@
+import sys
 import unittest
+from pathlib import Path
 
 import pandas as pd
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from tools.time_series_trends import TimeSeriesTrends
 
 
-class TestTimeSeriesTrends(unittest.TestCase):
-    def test_adjusts_financial_statement_metrics_and_ignores_unknown_columns(self) -> None:
-        data = pd.DataFrame(
-            {
-                "end_date": pd.to_datetime(
-                    [
-                        "2020-12-31",
-                        "2021-12-31",
-                        "2022-12-31",
-                        "2023-12-31",
-                        "2024-12-31",
-                    ]
-                ),
-                "assets": [100.0, 110.0, 121.0, 133.1, 146.41],
-                "revenue": [200.0, 220.0, 242.0, 266.2, 292.82],
-                "unknown": [1, 2, 3, 4, 5],
-            }
+def _yearly_frame(**columns: list[float | None]) -> pd.DataFrame:
+    periods = len(next(iter(columns.values())))
+    end_dates = pd.date_range("2018-12-31", periods=periods, freq="YE")
+    return pd.DataFrame({"end_date": end_dates, **columns})
+
+
+class TestCalculateHistoricalBaseline(unittest.TestCase):
+    def setUp(self) -> None:
+        self.trends = TimeSeriesTrends()
+
+    def test_steady_trend_returns_the_t_minus_1_value(self) -> None:
+        data = _yearly_frame(net_margin=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+
+        baseline = self.trends.calculate_historical_baseline(
+            data, ["net_margin"], window=5
         )
 
-        adjusted = TimeSeriesTrends().adjust_financial_statements_by_trend(data)
+        self.assertAlmostEqual(baseline["net_margin"], 5.0)
 
-        self.assertEqual(len(adjusted), 1)
-        self.assertNotEqual(adjusted["assets"].iloc[0], 146.41)
-        self.assertNotEqual(adjusted["revenue"].iloc[0], 292.82)
-        self.assertEqual(adjusted["unknown"].iloc[0], 5)
+    def test_spike_in_latest_period_does_not_affect_baseline(self) -> None:
+        data = _yearly_frame(net_margin=[1.0, 2.0, 3.0, 4.0, 5.0, 100.0])
 
-    def test_adjusts_macroeconomic_metrics_using_risk_direction(self) -> None:
-        data = pd.DataFrame(
-            {
-                "end_date": pd.to_datetime(
-                    [
-                        "2020-01-01",
-                        "2021-01-01",
-                        "2022-01-01",
-                        "2023-01-01",
-                        "2024-01-01",
-                    ]
-                ),
-                "cpi_inflation": [2.0, 3.0, 4.0, 5.0, 6.0],
-                "gdp_growth": [1.0, 1.5, 2.0, 2.5, 3.0],
-                "unknown": [1, 2, 3, 4, 5],
-            }
+        baseline = self.trends.calculate_historical_baseline(
+            data, ["net_margin"], window=5
         )
 
-        adjusted = TimeSeriesTrends().adjust_macroeconomic_metrics_by_trend(data)
+        self.assertAlmostEqual(baseline["net_margin"], 5.0)
 
-        self.assertEqual(len(adjusted), 1)
-        self.assertNotEqual(adjusted["cpi_inflation"].iloc[0], 6.0)
-        self.assertNotEqual(adjusted["gdp_growth"].iloc[0], 3.0)
-        self.assertEqual(adjusted["unknown"].iloc[0], 5)
+    def test_single_historical_spike_is_muted(self) -> None:
+        data = _yearly_frame(net_margin=[1.0, 1.1, 1.2, 5.0, 1.4, 1.5])
 
-    def test_returns_latest_row_without_trend_adjustment_for_short_series(self) -> None:
-        data = pd.DataFrame(
-            {
-                "end_date": pd.to_datetime(["2023-01-01", "2024-01-01"]),
-                "cpi_inflation": [3.0, 4.0],
-            }
+        baseline = self.trends.calculate_historical_baseline(
+            data, ["net_margin"], window=5
         )
 
-        adjusted = TimeSeriesTrends().adjust_macroeconomic_metrics_by_trend(data)
+        self.assertAlmostEqual(baseline["net_margin"], 1.4)
 
-        self.assertEqual(len(adjusted), 1)
-        self.assertEqual(adjusted["cpi_inflation"].iloc[0], 4.0)
+    def test_sorts_by_end_date_before_excluding_latest_period(self) -> None:
+        data = _yearly_frame(net_margin=[1.0, 2.0, 3.0, 4.0, 5.0, 100.0])
+        shuffled = data.iloc[[5, 0, 3, 1, 4, 2]]
+
+        baseline = self.trends.calculate_historical_baseline(
+            shuffled, ["net_margin"], window=5
+        )
+
+        self.assertAlmostEqual(baseline["net_margin"], 5.0)
+
+    def test_missing_latest_value_returns_none(self) -> None:
+        data = _yearly_frame(net_margin=[1.0, 2.0, 3.0, 4.0, 5.0, None])
+
+        baseline = self.trends.calculate_historical_baseline(
+            data, ["net_margin"], window=5
+        )
+
+        self.assertIsNone(baseline["net_margin"])
+
+    def test_fewer_than_two_historical_points_returns_none(self) -> None:
+        data = _yearly_frame(net_margin=[None, None, None, None, 5.0, 6.0])
+
+        baseline = self.trends.calculate_historical_baseline(
+            data, ["net_margin"], window=5
+        )
+
+        self.assertIsNone(baseline["net_margin"])
+
+    def test_short_series_returns_latest_observed_values(self) -> None:
+        data = _yearly_frame(net_margin=[1.0, 2.0, 9.0])
+
+        baseline = self.trends.calculate_historical_baseline(
+            data, ["net_margin"], window=5
+        )
+
+        self.assertEqual(baseline["net_margin"], 9.0)
+
+    def test_ignores_unrequested_columns_and_returns_none_for_absent_ones(self) -> None:
+        data = _yearly_frame(
+            net_margin=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            unknown=[1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+        )
+
+        baseline = self.trends.calculate_historical_baseline(
+            data, ["net_margin", "current_ratio"], window=5
+        )
+
+        self.assertEqual(set(baseline), {"net_margin", "current_ratio"})
+        self.assertIsNone(baseline["current_ratio"])
 
     def test_requires_end_date_column(self) -> None:
         with self.assertRaises(ValueError):
-            TimeSeriesTrends().adjust_macroeconomic_metrics_by_trend(
-                pd.DataFrame({"cpi_inflation": [3.0]})
+            self.trends.calculate_historical_baseline(
+                pd.DataFrame({"net_margin": [3.0]}), ["net_margin"], window=5
             )
 
     def test_rejects_empty_dataframe(self) -> None:
         with self.assertRaises(ValueError):
-            TimeSeriesTrends().adjust_macroeconomic_metrics_by_trend(
-                pd.DataFrame()
+            self.trends.calculate_historical_baseline(
+                pd.DataFrame(), ["net_margin"], window=5
             )
 
 

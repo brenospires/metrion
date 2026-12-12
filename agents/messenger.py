@@ -57,6 +57,15 @@ class MessengerAgent:
         print(self.state['company_risk_scores'])
 
         ticker = self.state['tickers'][0]
+        financial_forecast = (
+            self.state.get("company_financial_forecasts") or {}
+        ).get(ticker, {})
+        prospective_metrics = (
+            self.state.get("company_prospective_metrics") or {}
+        ).get(ticker, {})
+        prospective_risk_score = (
+            self.state.get("company_prospective_risk_scores") or {}
+        ).get(ticker, {})
 
         prompt = load_prompt(prompt_file_name)
         prompt = render_prompt(prompt,
@@ -67,6 +76,9 @@ class MessengerAgent:
             financial_statements=financial_statements,
             report_metrics=report_metrics,
             company_risk_scores=str(self.state['company_risk_scores'][ticker]),
+            financial_forecast=str(financial_forecast),
+            prospective_metrics=str(prospective_metrics),
+            prospective_risk_score=str(prospective_risk_score),
             macro_data=macro_data,
             macro_risk_score=str(macro_risk_score),
             start_date=self.state['start_date'],
@@ -94,10 +106,40 @@ class MessengerAgent:
             company_1_ticker=company_1_ticker,
             company_1_financial_statements=company_data[company_1_ticker],
             company_1_metrics=company_metrics[company_1_ticker],
+            company_1_financial_forecast=str(
+                (self.state.get("company_financial_forecasts") or {}).get(
+                    company_1_ticker, {}
+                )
+            ),
+            company_1_prospective_metrics=str(
+                (self.state.get("company_prospective_metrics") or {}).get(
+                    company_1_ticker, {}
+                )
+            ),
+            company_1_prospective_risk_score=str(
+                (self.state.get("company_prospective_risk_scores") or {}).get(
+                    company_1_ticker, {}
+                )
+            ),
             company_2_name=self.state["company_names"][1],
             company_2_ticker=company_2_ticker,
             company_2_financial_statements=company_data[company_2_ticker],
             company_2_metrics=company_metrics[company_2_ticker],
+            company_2_financial_forecast=str(
+                (self.state.get("company_financial_forecasts") or {}).get(
+                    company_2_ticker, {}
+                )
+            ),
+            company_2_prospective_metrics=str(
+                (self.state.get("company_prospective_metrics") or {}).get(
+                    company_2_ticker, {}
+                )
+            ),
+            company_2_prospective_risk_score=str(
+                (self.state.get("company_prospective_risk_scores") or {}).get(
+                    company_2_ticker, {}
+                )
+            ),
             macro_data=macro_data,
             macro_risk_score=str(macro_risk_score),
             start_date=self.state["start_date"],
@@ -138,12 +180,27 @@ class MessengerAgent:
         prompt = render_prompt(prompt, 
             query=user_query, 
             last_report=last_report,
-            last_metrics=last_metrics)
+            last_metrics=last_metrics,
+            follow_up_history=self._format_follow_up_history(
+                self.state.get("follow_up_history") or []
+            ))
 
         response = self.llm.invoke(prompt)
         update_token_usage(self.state, response, agent_name="messenger")
         self.state["answer"] = str(response.content)
 
+
+    @staticmethod
+    def _format_follow_up_history(history: list[dict[str, str]]) -> str:
+        """Render previous follow-up turns, oldest first, for the prompt."""
+
+        if not history:
+            return "No previous follow-up questions."
+
+        return "\n\n".join(
+            f"Q{number}: {turn.get('question', '')}\nA{number}: {turn.get('answer', '')}"
+            for number, turn in enumerate(history, start=1)
+        )
 
     @staticmethod
     def _remove_none_metrics(metrics: dict) -> dict:

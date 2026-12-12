@@ -1,145 +1,134 @@
-PolyForm Noncommercial License 1.0.0
+METRION — LICENSE SUMMARY
 
-Copyright (c) 2026 Breno Pires
+Copyright (c) 2026 Breno Silva e Pires (Original Author and Licensor)
 
-This project is licensed under the PolyForm Noncommercial License 1.0.0.
+Metrion is licensed under the PolyForm Noncommercial License 1.0.0
+<https://polyformproject.org/licenses/noncommercial/1.0.0>
 
-You may use, modify, and distribute this software for any noncommercial purpose under the terms of the license.
-
-Commercial use of this software is not permitted without prior written permission from the copyright holder.
-
-The complete license text follows below.
+This file summarizes the ideas in every document in the legal/ folder.
+The full PolyForm text in legal/LICENSE and the documents listed at the end
+are the binding terms. If this summary and a full document disagree, the full
+document governs.
 
 --------------------------------------------------------------------------------
 
-# PolyForm Noncommercial License 1.0.0
+1. NONCOMMERCIAL LICENSE
 
-<https://polyformproject.org/licenses/noncommercial/1.0.0>
+You may use, copy, modify, and distribute this software for any
+noncommercial purpose. Anyone who receives a copy from you must also receive
+these terms. The license cannot be sublicensed or transferred.
 
-## Acceptance
+If you are notified in writing that you violated these terms, your license
+continues only if you comply and correct past violations within 32 days.
+If you claim that the software infringes a patent, your patent license ends.
 
-In order to get any license under these terms, you must agree
-to them as both strict obligations and conditions to all
-your licenses.
+2. PERMITTED USES
 
-## Copyright License
+- Personal study, hobby projects, and individual research.
+- Educational, academic, and scientific research.
+- Market studies that produce non-profit reports.
+- Use by charitable, educational, public-research, and government
+  organizations.
 
-The licensor grants you a copyright license for the
-software to do everything you might do with the software
-that would otherwise infringe the licensor's copyright
-in it for any permitted purpose.  However, you may
-only distribute the software according to [Distribution
-License](#distribution-license) and make changes or new works
-based on the software according to [Changes and New Works
-License](#changes-and-new-works-license).
+Receiving funding does not by itself make research commercial.
 
-## Distribution License
+3. COMMERCIAL USE REQUIRES A WRITTEN AGREEMENT
 
-The licensor grants you an additional copyright license
-to distribute copies of the software.  Your license
-to distribute covers distributing the software with
-changes and new works permitted by [Changes and New Works
-License](#changes-and-new-works-license).
+Commercial use includes, among other things:
 
-## Notices
+- any use by a company, consultancy, or financial institution, even if it is
+  internal only;
+- competitor analysis or competitive intelligence for business purposes;
+- offering the software, or access to it, as a paid product or service;
+- selling or distributing reports, scores, or other outputs made with it;
+- sponsored research in which the sponsor receives a commercial benefit.
 
-You must ensure that anyone who gets a copy of any part of
-the software from you also gets a copy of these terms or the
-URL for them above, as well as copies of any plain-text lines
-beginning with `Required Notice:` that the licensor provided
-with the software.  For example:
+Commercial use is allowed only after a written agreement is signed with the
+Original Author and Licensor. If the use involves components owned by other
+contributors, those contributors must also agree. Terms are negotiated case
+by case. Sending a request or negotiating does not grant any rights. Contact
+details are in legal/COMMERCIAL_LICENSING.md.
 
-> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+4. NOT A FINANCIAL ADVICE TOOL
 
-## Changes and New Works License
+This software is a study tool, a translator of financial statements, and
+study material for risk-scoring methodology. It must not be used as:
 
-The licensor grants you an additional copyright license to
-make changes and new works based on the software for any
-permitted purpose.
+- an investment-advice or securities-recommendation system;
+- a trading, buy/sell/hold, or portfolio-management system;
+- an automated investment decision-maker or a credit-rating service.
 
-## Patent License
+Using it for personal trading is discouraged. Scores are guides for analysis,
+not decisions. Every decision, and the qualitative research that a sound
+decision needs, remains the user's responsibility. An ordinary commercial
+license does not authorize regulated financial activities.
 
-The licensor grants you a patent license for the software that
-covers patent claims the licensor can license, or becomes able
-to license, that you would infringe by using the software.
+5. DATA SOURCES
 
-## Noncommercial Purposes
+- SEC/EDGAR: public filing content may be reused. The software may cache it
+  locally and keeps track of where each value came from.
+- FRED: data is not stored. It is requested again for every report that
+  needs it. Individual FRED series may belong to third parties and have their
+  own terms.
+- Each data provider's own terms always apply, and this license cannot
+  override them.
+- Do not republish retrieved datasets as your own, remove source attribution,
+  or resell a cached database or a trained model.
+- Extracted financial data may contain errors. Verify material values against
+  the original filing. Trend processing is not an error-correction system.
 
-Any noncommercial purpose is a permitted purpose.
+6. AI MODELS AND METHODOLOGY
 
-## Personal Uses
+- Metrics, scores, and confidence measures are calculated deterministically
+  in code. Language models only explain results that were already calculated.
+- Retrieved financial data is not used to train or fine-tune language models.
+  It may be used to fit the project's statistical models.
+- The terms of each model provider continue to apply.
+- Mandatory notices are added by the application, not generated by an LLM.
+- Trend-adjusted results must never be presented as values reported directly
+  in a financial statement.
 
-Personal use for research, experiment, and testing for
-the benefit of public knowledge, personal study, private
-entertainment, hobby projects, amateur pursuits, or religious
-observance, without any anticipated commercial application,
-is use for a permitted purpose.
+7. ATTRIBUTION
 
-## Noncommercial Organizations
+Public work that is materially based on this software (papers, theses,
+articles, presentations, reports) must visibly credit:
 
-Use by any charitable organization, educational institution,
-public research organization, public safety or health
-organization, environmental protection organization,
-or government institution is use for a permitted purpose
-regardless of the source of funding or obligations resulting
-from the funding.
+- the project (Metrion);
+- the Original Author and Licensor;
+- any contributor components that were materially used;
+- the data sources, according to their own attribution rules.
 
-## Fair Use
+8. CONTRIBUTIONS AND FORKS
 
-You may have "fair use" rights for the software under the
-law. These terms do not limit them.
+- Contributors keep ownership of their original contributions. They grant the
+  project a non-exclusive, royalty-free license to use those contributions for
+  noncommercial purposes.
+- Commercial use of a contributor's component requires that contributor's
+  approval.
+- Forking, modifying, or rebranding does not transfer ownership of the
+  original software and does not make it commercially usable.
+- Editing the legal documents in a fork does not change anyone's rights.
 
-## No Other Rights
+9. NAME AND BRANDING
 
-These terms do not allow you to sublicense or transfer any of
-your licenses to anyone else, or prevent the licensor from
-granting licenses to anyone else.  These terms do not imply
-any other licenses.
+The logo and visual identity were generated with AI tools. The project does
+not claim ownership of the Metrion name. If the rightful owner of the name
+objects, the project will be renamed.
 
-## Patent Defense
+10. NO WARRANTY, NO LIABILITY
 
-If you make any written claim that the software infringes or
-contributes to infringement of any patent, your patent license
-for the software granted under these terms ends immediately. If
-your company makes such a claim, your patent license ends
-immediately for work on behalf of your company.
+As far as the law allows, the software is provided as is, without any
+warranty or condition. The licensor is not liable for any damages arising
+from these terms or from use of the software.
 
-## Violations
+--------------------------------------------------------------------------------
 
-The first time you are notified in writing that you have
-violated any of these terms, or done anything with the software
-not covered by your licenses, your licenses can nonetheless
-continue if you come into full compliance with these terms,
-and take practical steps to correct past violations, within
-32 days of receiving notice.  Otherwise, all your licenses
-end immediately.
+FULL DOCUMENTS
 
-## No Liability
-
-***As far as the law allows, the software comes as is, without
-any warranty or condition, and the licensor will not be liable
-to you for any damages arising out of these terms or the use
-or nature of the software, under any kind of legal claim.***
-
-## Definitions
-
-The **licensor** is the individual or entity offering these
-terms, and the **software** is the software the licensor makes
-available under these terms.
-
-**You** refers to the individual or entity agreeing to these
-terms.
-
-**Your company** is any legal entity, sole proprietorship,
-or other kind of organization that you work for, plus all
-organizations that have control over, are under the control of,
-or are under common control with that organization.  **Control**
-means ownership of substantially all the assets of an entity,
-or the power to direct its management and policies by vote,
-contract, or otherwise.  Control can be direct or indirect.
-
-**Your licenses** are all the licenses granted to you for the
-software under these terms.
-
-**Use** means anything you do with the software requiring one
-of your licenses.
+legal/LICENSE                             PolyForm Noncommercial License 1.0.0
+legal/COMMERCIAL_LICENSING.md             Commercial-use rules and contact
+legal/DATA_SOURCES.md                     Data rights, storage, and accuracy
+legal/CONTRIBUTING.md                     Contribution rules
+legal/CONTRIBUTOR_AGREEMENT.md            Ownership and licensing of contributions
+legal/CONTRIBUTORS.md                     Contributor information model
+legal/TRENDMARK_AND_BRANDING_NOTICE.md    Name and branding

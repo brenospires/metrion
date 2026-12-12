@@ -68,5 +68,38 @@ class TestMessengerAgent(unittest.TestCase):
         self.assertIn("company", updated["answer"].lower())
 
 
+    def _follow_up_state(self, history: list[dict[str, str]]) -> dict:
+        return {
+            "status": "ready_for_response",
+            "intent": "follow_up",
+            "user_query": "And compared to last year?",
+            "last_report": "Prior report",
+            "last_metrics": {"AAPL": {"current_ratio": 1.2}},
+            "follow_up_history": history,
+            "llm_usage_by_agent": {},
+            "context_window_tokens": 1000,
+        }
+
+    def test_follow_up_prompt_includes_previous_turns_in_order(self) -> None:
+        llm = FakeLLM("Follow-up answer")
+        history = [
+            {"question": "Why is leverage high?", "answer": "Debt grew."},
+            {"question": "Is that a problem?", "answer": "Moderately."},
+        ]
+
+        MessengerAgent(self._follow_up_state(history), llm=llm).generate_response()
+
+        prompt = llm.prompts[0]
+        self.assertIn("Q1: Why is leverage high?\nA1: Debt grew.", prompt)
+        self.assertIn("Q2: Is that a problem?\nA2: Moderately.", prompt)
+        self.assertLess(prompt.index("Q1:"), prompt.index("Q2:"))
+
+    def test_follow_up_prompt_marks_empty_history(self) -> None:
+        llm = FakeLLM("Follow-up answer")
+
+        MessengerAgent(self._follow_up_state([]), llm=llm).generate_response()
+
+        self.assertIn("No previous follow-up questions.", llm.prompts[0])
+
 if __name__ == "__main__":
     unittest.main()

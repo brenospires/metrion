@@ -1,4 +1,6 @@
 import traceback
+
+from config.system_defaults import MAX_FOLLOW_UP_TURNS
 from agents.messenger import MessengerAgent
 from agents.planner import PlannerAgent
 from agents.researcher import ResearcherAgent
@@ -37,6 +39,25 @@ def _save_completed_company_analysis(state: AgentState) -> None:
     state["last_metrics"] = company_metrics or {}
     state["last_score"] = company_risk_scores or {}
     state["current_company"] = company_names or {}
+    # A new analysis starts a new follow-up conversation.
+    state["follow_up_history"] = []
+
+
+def _append_follow_up_turn(state: AgentState) -> None:
+    """Keep the latest follow-up question and answer, up to MAX_FOLLOW_UP_TURNS."""
+
+    has_analysis_context = state.get("last_report") and state.get("last_metrics")
+    if not has_analysis_context or not state.get("answer"):
+        return
+
+    history = list(state.get("follow_up_history") or [])
+    history.append(
+        {
+            "question": state.get("user_query") or "",
+            "answer": state["answer"],
+        }
+    )
+    state["follow_up_history"] = history[-MAX_FOLLOW_UP_TURNS:]
 
 def _clean_company_fields(state: AgentState) -> None:
     state["tickers"] = []
@@ -81,8 +102,10 @@ def get_route(state: AgentState, user_query: str) -> AgentState:
         print(f"  Incoming intent: {incoming_intent}")
         print(f"  Incoming has answer: {bool(state.get('answer'))}")
 
-        if status == "collecting_inputs":
-            print("\nPlanner: collecting_inputs, new query detected.\n")
+        # The UI only calls again with status "done" when a new query arrives,
+        # so it goes back to the planner with the previous analysis context.
+        if status in ("collecting_inputs", "done"):
+            print(f"\nPlanner: {status}, new query detected.\n")
 
             new_state = PlannerAgent().get_state(current_state=state, query=incoming_query)
             new_intent = new_state.get("intent", "unsupported")
@@ -112,6 +135,9 @@ def get_route(state: AgentState, user_query: str) -> AgentState:
             _track_agent(new_state, "messenger")
             _track_intent(new_state)
             
+            if new_state.get("intent") == "follow_up":
+                _append_follow_up_turn(new_state)
+
             if new_state.get("intent") in COMPANY_INTENTS:
                 _save_completed_company_analysis(new_state)
                 _clean_analysis_fields(new_state)
@@ -133,7 +159,7 @@ def get_route(state: AgentState, user_query: str) -> AgentState:
         else:
             new_state = AgentState()
             new_state["intent"] = "chat"
-            new_state["state"] = "done"
+            new_state["status"] = "done"
             new_state["answer"] = "I'm sorry, but I couldn't process your request. Please try again or rephrase your query."
         
         return new_state

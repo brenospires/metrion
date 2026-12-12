@@ -26,3 +26,12 @@ DEFAULT_DATA_PROVIDERS = (
     SEC_PROVIDER,
     FRED_PROVIDER,
 )
+
+# Follow-up turns kept as conversation memory for the current analysis.
+MAX_FOLLOW_UP_TURNS = 10
+
+# Default annual financial-statement history: enough complete fiscal years for
+# the 5-period historical baseline plus the latest observed period.
+SEC_DEFAULT_HISTORY_YEARS = 6
+# Macroeconomic history requested from FRED, ending at the analysis end date.
+MACROECONOMIC_HISTORY_YEARS = 10

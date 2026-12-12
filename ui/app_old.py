@@ -57,7 +57,7 @@ def default_messages() -> list[dict[str, str]]:
         {
             "role": "assistant",
             "content": (
-                "Hi! I'm Aegis, your financial intelligence copilot."
+                "Hi! I'm Metrion, your financial intelligence copilot."
                 "I can analyze company risk, compare companies, provide business overviews, "
                 "explain financial metrics and formulas, and answer follow-up questions about "
                 "your analyses. I'm also happy to chat and help you understand financial concepts."
@@ -321,7 +321,7 @@ def main() -> None:
 
     load_styles()
 
-    st.title("Chat with Aegis")
+    st.title("Chat with Metrion")
     render_chat_history()
 
     render_sidebar()

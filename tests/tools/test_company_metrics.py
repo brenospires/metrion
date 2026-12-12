@@ -45,6 +45,36 @@ class TestCompanyMetrics(unittest.TestCase):
         with self.assertRaises(ValueError):
             CompanyMetrics().calculate_metrics(pd.DataFrame([{}, {}]))
 
+    def test_metric_series_matches_row_by_row_snapshot_metrics(self) -> None:
+        statements = pd.DataFrame(
+            {
+                "end_date": pd.to_datetime(["2023-12-31", "2024-12-31"]),
+                "current_assets": [90.0, 120.0],
+                "current_liabilities": [60.0, 40.0],
+                "net_income": [10.0, None],
+                "revenue": [100.0, 200.0],
+            }
+        )
+        metrics_tool = CompanyMetrics()
+
+        series = metrics_tool.calculate_metric_series(statements)
+
+        self.assertEqual(list(series["end_date"]), list(statements["end_date"]))
+        for position in range(len(statements)):
+            expected = metrics_tool.calculate_metrics(statements.iloc[[position]])
+            row = series.iloc[position]
+            for metric_name, value in expected.items():
+                if value is None:
+                    self.assertTrue(pd.isna(row[metric_name]))
+                else:
+                    self.assertAlmostEqual(row[metric_name], value)
+
+    def test_metric_series_requires_end_date_column(self) -> None:
+        with self.assertRaises(ValueError):
+            CompanyMetrics().calculate_metric_series(
+                pd.DataFrame({"revenue": [100.0]})
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
